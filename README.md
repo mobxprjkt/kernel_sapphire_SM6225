@@ -1,49 +1,67 @@
 # Sapphire GKI 5.15 Kernel Builder
 
-Builder kernel untuk Xiaomi Redmi Note 13 4G (codename: Sapphire).
+GitHub Actions builder for Xiaomi Redmi Note 13 4G (Sapphire / Sapphiren, Qualcomm SM6225).
 
-## Platform
+## Sources
 
-- Kernel source: `The-Angel-Place-Sapphire/kernel_xiaomi_sapphire`
-- Branch: `lineage-23.2`
-- Kernel: **GKI Linux 5.15**
-- Defconfig: `vendor/sapphire_defconfig`
-- Architecture: ARM64
-- Toolchain: Neutron Clang
-- Output: satu ZIP AnyKernel3 yang bisa langsung di-flash melalui custom recovery yang kompatibel.
+| Component | Repository | Branch |
+|---|---|---|
+| Kernel | `mobxprjkt/Hhh` | `lineage-23.2` |
+| Device Tree | `saroj-nokia/kernel_xiaomi_sapphire-devicetrees` | `lineage-23.2` |
+| DTC tools | `LineageOS/android_external_dtc` | `lineage-23.2` |
+| AOSP libufdt | `platform/system/libufdt` | `main-kernel` |
 
-## Fitur root
+Kernel version is validated as Linux 5.15 and the builder requires
+`arch/arm64/configs/vendor/sapphire_defconfig`.
 
-| Fitur | Keterangan |
-|---|---|
-| SukiSU-Nova | Root solution dan integrasi Manager |
-| SUSFS | Fitur penyamaran/virtualisasi filesystem yang disediakan SUSFS |
-| KPM | KernelPatch Module, termasuk payload `kpimg` yang disesuaikan dengan bridge SukiSU-Nova |
-| AVC Log Spoofing | Integrasi eksperimental SukiSU-Nova feature ID `10003` untuk Linux 5.15 |
+## Build outputs
 
-Fitur di atas adalah fitur yang disiapkan oleh konfigurasi builder. Dukungan runtime tetap harus diuji pada perangkat setelah kernel berhasil boot.
+The workflow produces:
 
-## Cara build
+- `out/dist/Image` — kernel Image.
+- `out/dist/dtb.img` — concatenated base DTBs for the vendor_boot DTB section.
+- `out/dist/dtbo.img` — DTBO image containing the board/reference overlays.
+- `Sapphire-GKI-5.15-SukiSU-Nova-*-flashable.zip` — AnyKernel3 installer containing the kernel Image.
 
-1. Upload isi repository ini ke repository GitHub.
-2. Buka tab **Actions**.
-3. Pilih workflow **Sapphire GKI 5.15 Kernel Build**.
-4. Tekan **Run workflow**.
-5. Setelah workflow berhasil, unduh artifact `Sapphire-GKI-5.15-Flashable`.
-6. Ekstrak artifact. File ZIP di dalamnya adalah installer kernel AnyKernel3 yang langsung bisa di-flash.
+DTB and DTBO are uploaded as separate Release assets and included in the
+`Sapphire-GKI-5.15-Flashable` Actions artifact. They are deliberately not
+inserted into the AnyKernel3 ZIP because their target partitions and flashing
+method must match the device's boot image layout.
 
-## Instalasi
+## Device Tree build
 
-1. Pastikan perangkat sesuai dengan target `sapphire` / `sapphiren`.
-2. Simpan backup boot image atau siapkan cara untuk memulihkan kernel sebelumnya.
-3. Flash ZIP installer secara langsung melalui recovery yang kompatibel.
-4. Reboot dan periksa status root, SUSFS, serta KPM melalui Manager yang sesuai.
+The workflow clones the complete Sapphire device-tree repository, builds
+the Qualcomm-compatible DTC utilities (including `fdtoverlaymerge`), builds
+AOSP `ufdt_apply_overlay`, and uses AOSP `mkdtboimg.py`.
 
-**Peringatan:** build yang berhasil tidak otomatis menjamin kernel aman atau berhasil boot pada semua firmware. Jangan flash pada perangkat lain. Siapkan boot image cadangan sebelum instalasi.
+The kernel source does not provide the legacy include path
+`dt-bindings/msm-camera.h` expected by the device-tree sources. The workflow
+therefore creates an isolated compatibility header under
+`prebuilts/dtb/camera/include/dt-bindings/msm-camera.h` containing the CPAS
+identifiers referenced by `camera/khaje-camera.dtsi`. It does not modify the
+kernel source tree or its exported headers.
 
-## Struktur project
+## Root features
 
-- `.github/workflows/build.yml` — workflow build otomatis.
-- `scripts/` — script clone source, integrasi root, build, verifikasi, dan packaging.
-- `AnyKernel3/` — template installer AnyKernel3.
-- Output installer dibuat sebagai satu ZIP flashable; tidak dibungkus lagi di dalam ZIP distribusi lain.
+- SukiSU-Nova
+- SUSFS
+- KPM
+- AVC Log Spoofing integration (feature ID 10003)
+
+These are build-time integrations; runtime support still requires testing on
+the target device.
+
+## Run
+
+1. Push this builder repository to GitHub.
+2. Open **Actions**.
+3. Select **Sapphire GKI 5.15 Kernel Build**.
+4. Select **Run workflow**.
+5. Download `Sapphire-GKI-5.15-Flashable` or the files from the GitHub Release.
+
+## Flashing warning
+
+Do not flash the DTB or DTBO blindly. Confirm the exact partition layout and
+firmware compatibility first. Keep a known-good boot/vendor_boot/dtbo backup
+and a recovery path. The AnyKernel3 ZIP contains only `Image`; DTB and DTBO
+are separate assets.

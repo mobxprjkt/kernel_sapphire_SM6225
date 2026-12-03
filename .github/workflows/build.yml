@@ -37,7 +37,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             aria2 bc bison build-essential ccache flex git libelf-dev libssl-dev \
             curl jq zstd dwarves zip patch python3 cmake zlib1g-dev gcc-aarch64-linux-gnu \
-            gcc-arm-linux-gnueabi
+            gcc-arm-linux-gnueabi flex bison pkg-config
 
       - name: Restore ccache
         uses: actions/cache@v4
@@ -73,6 +73,15 @@ jobs:
           grep -q '^PATCHLEVEL = 15$' "$KERNEL_SRC/Makefile"
           echo "Source and $DEFCONFIG validated"
 
+      - name: Clone Sapphire Device Tree sources
+        run: |
+          git clone --depth=1 --branch lineage-23.2 \
+            https://github.com/saroj-nokia/kernel_xiaomi_sapphire-devicetrees.git \
+            device-trees
+
+      - name: Prepare Qualcomm DTC and AOSP libufdt tools
+        run: bash scripts/setup-dtb-tools.sh
+
       - name: Install Neutron Clang
         run: bash scripts/setup-toolchain.sh
 
@@ -88,6 +97,9 @@ jobs:
 
       - name: Build kernel Image
         run: bash scripts/build.sh
+
+      - name: Build Sapphire DTB and DTBO images
+        run: bash scripts/build-dtb.sh
 
       - name: Verify Linux 5.15 Image
         run: bash scripts/verify-kernel.sh
@@ -133,5 +145,19 @@ jobs:
             Commit: ${{ github.sha }}
           files: |
             Sapphire-GKI-5.15-SukiSU-Nova-*-flashable.zip
+            out/dist/dtb.img
+            out/dist/dtbo.img
           fail_on_unmatched_files: true
           overwrite_files: true
+
+      - name: Upload build artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sapphire-GKI-5.15-Flashable
+          if-no-files-found: error
+          path: |
+            Sapphire-GKI-5.15-SukiSU-Nova-*-flashable.zip
+            out/dist/Image
+            out/dist/dtb.img
+            out/dist/dtbo.img
